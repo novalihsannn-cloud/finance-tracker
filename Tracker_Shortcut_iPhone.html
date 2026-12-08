@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finance Tracker Lengkap</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif;}
+body{background:#0f172a;color:white;padding:20px;}
+.container{max-width:900px;margin:auto;}
+.card{background:#1e293b;padding:20px;border-radius:15px;margin-bottom:20px;box-shadow:0 5px 15px rgba(0,0,0,.3);}
+h2{margin-bottom:15px;}
+input,select{width:100%;padding:10px;margin:5px 0;border:none;border-radius:8px;background:#334155;color:white;}
+button{width:100%;padding:12px;margin-top:10px;background:#22c55e;border:none;border-radius:8px;color:white;font-weight:bold;cursor:pointer;}
+table{width:100%;margin-top:10px;border-collapse:collapse;}
+th,td{padding:10px;border-bottom:1px solid #475569;}
+.summary{font-size:20px;font-weight:bold;margin-top:10px;}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="card">
+<h2>💰 Pembagian Gaji</h2>
+<input type="number" id="gaji" placeholder="Total Gaji">
+<label>Investasi (%)</label><input type="number" id="invest" value="25">
+<label>Self Reward (%)</label><input type="number" id="reward" value="10">
+<label>Tabungan (%)</label><input type="number" id="tabungan" value="25">
+<label>Kebutuhan (%)</label><input type="number" id="kebutuhan" value="40">
+<button onclick="hitungGaji()">Hitung</button>
+<div id="hasilGaji"></div>
+</div>
+
+
+</div>
+
+<div class="card">
+<h2>📒 Transaksi</h2>
+<select id="jenis" onchange="ubahJenisTransaksi()">
+<option>Pemasukan</option>
+<option>Pengeluaran</option>
+</select>
+
+<div id="kategoriPengeluaran" style="display:none;">
+<label>Kategori Pengeluaran</label>
+<select id="kategori" onchange="ubahKategoriPengeluaran()">
+<option>KEBUTUHAN</option>
+<option>TABUNGAN</option>
+<option>INVEST</option>
+<option>SELF REWARD</option>
+</select>
+
+<div id="subKategoriKebutuhan" style="display:block;">
+<label>Detail Kebutuhan</label>
+<select id="subKategori">
+<option>ROKOK</option>
+<option>PERUT</option>
+<option>BENSIN</option>
+<option>LAINNYA</option>
+</select>
+</div>
+</div>
+
+<input type="text" id="ket" placeholder="Keterangan">
+<input type="number" id="nominal" placeholder="Nominal">
+<button onclick="tambahTransaksi()">Tambah Transaksi</button>
+
+<table>
+<thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Keterangan</th><th>Nominal</th></tr></thead>
+<tbody id="list"></tbody>
+</table>
+
+<div class="summary" id="saldo">Saldo : Rp0</div>
+<div class="summary" id="totalPemasukan">Total Pemasukan : Rp0</div>
+<div class="summary" id="totalPengeluaran">Total Pengeluaran : Rp0</div>
+
+<div style="margin-top:15px;padding-top:15px;border-top:1px solid #475569;">
+<strong>Rincian Pengeluaran</strong>
+<div id="rincianPengeluaran" style="margin-top:10px;line-height:2;">
+<div>KEBUTUHAN : Rp0</div>
+<div style="margin-left:15px;">ROKOK : Rp0</div>
+<div style="margin-left:15px;">PERUT : Rp0</div>
+<div style="margin-left:15px;">BENSIN : Rp0</div>
+<div style="margin-left:15px;">LAINNYA : Rp0</div>
+<div>TABUNGAN : Rp0</div>
+<div>INVEST : Rp0</div>
+<div>SELF REWARD : Rp0</div>
+</div>
+</div>
+
+</div>
+
+</div>
+
+<script>
+let transaksi = JSON.parse(localStorage.getItem("transaksi_v5")) || [];
+
+function rupiah(x){return "Rp"+Number(x).toLocaleString("id-ID");}
+function formatTanggal(tanggal){
+  return new Date(tanggal).toLocaleDateString("id-ID", {
+    day:"2-digit", month:"long", year:"numeric"
+  });
+}
+
+function hitungGaji(){
+let gaji=Number(document.getElementById("gaji").value);
+let i=Number(document.getElementById("invest").value);
+let r=Number(document.getElementById("reward").value);
+let t=Number(document.getElementById("tabungan").value);
+let k=Number(document.getElementById("kebutuhan").value);
+
+if(i+r+t+k!==100){alert("Total persentase harus 100%");return;}
+
+document.getElementById("hasilGaji").innerHTML=`
+<hr><br>
+Investasi : ${rupiah(gaji*i/100)}<br><br>
+Self Reward : ${rupiah(gaji*r/100)}<br><br>
+Tabungan : ${rupiah(gaji*t/100)}<br><br>
+Kebutuhan : ${rupiah(gaji*k/100)}`;
+}
+
+function render(){
+let html="", totalPemasukan=0, totalPengeluaran=0;
+let kategoriTotal={
+"KEBUTUHAN":0,
+"TABUNGAN":0,
+"INVEST":0,
+"SELF REWARD":0,
+};
+let kebutuhanTotal={
+"ROKOK":0,
+"PERUT":0,
+"BENSIN":0,
+"LAINNYA":0
+};
+
+transaksi.forEach(item=>{
+if(item.jenis==="Pemasukan"){
+totalPemasukan+=item.nominal;
+}else{
+totalPengeluaran+=item.nominal;
+if(kategoriTotal[item.kategori]!==undefined){
+kategoriTotal[item.kategori]+=item.nominal;
+}
+if(item.kategori==="KEBUTUHAN" && kebutuhanTotal[item.subKategori]!==undefined){
+kebutuhanTotal[item.subKategori]+=item.nominal;
+}
+}
+let tampilKategori=item.jenis==="Pengeluaran"
+  ? (item.kategori==="KEBUTUHAN" ? `KEBUTUHAN - ${item.subKategori||"LAINNYA"}` : (item.kategori||"-"))
+  : "-";
+html+=`<tr><td>${item.tanggal ? formatTanggal(item.tanggal) : "-"}</td><td>${item.jenis}</td><td>${tampilKategori}</td><td>${item.ket}</td><td>${rupiah(item.nominal)}</td></tr>`;
+});
+
+let saldo=totalPemasukan-totalPengeluaran;
+
+document.getElementById("list").innerHTML=html;
+document.getElementById("totalPemasukan").innerHTML="Total Pemasukan : "+rupiah(totalPemasukan);
+document.getElementById("totalPengeluaran").innerHTML="Total Pengeluaran : "+rupiah(totalPengeluaran);
+document.getElementById("rincianPengeluaran").innerHTML=`
+<div>KEBUTUHAN : ${rupiah(kategoriTotal["KEBUTUHAN"])}</div>
+<div style="margin-left:15px;">ROKOK : ${rupiah(kebutuhanTotal["ROKOK"])}</div>
+<div style="margin-left:15px;">PERUT : ${rupiah(kebutuhanTotal["PERUT"])}</div>
+<div style="margin-left:15px;">BENSIN : ${rupiah(kebutuhanTotal["BENSIN"])}</div>
+<div style="margin-left:15px;">LAINNYA : ${rupiah(kebutuhanTotal["LAINNYA"])}</div>
+<div>TABUNGAN : ${rupiah(kategoriTotal["TABUNGAN"])}</div>
+<div>INVEST : ${rupiah(kategoriTotal["INVEST"])}</div>
+<div>SELF REWARD : ${rupiah(kategoriTotal["SELF REWARD"])}</div>
+`;
+document.getElementById("saldo").innerHTML="Saldo : "+rupiah(saldo);
+}
+
+function ubahJenisTransaksi(){
+let jenis=document.getElementById("jenis").value;
+document.getElementById("kategoriPengeluaran").style.display =
+jenis==="Pengeluaran" ? "block" : "none";
+}
+
+function ubahKategoriPengeluaran(){
+let kategori=document.getElementById("kategori").value;
+document.getElementById("subKategoriKebutuhan").style.display =
+kategori==="KEBUTUHAN" ? "block" : "none";
+}
+
+function tambahTransaksi(){
+let jenis=document.getElementById("jenis").value;
+let kategori=jenis==="Pengeluaran" ? document.getElementById("kategori").value : "";
+let subKategori=(jenis==="Pengeluaran" && kategori==="KEBUTUHAN")
+  ? document.getElementById("subKategori").value : "";
+let ket=document.getElementById("ket").value.trim();
+let nominal=Number(document.getElementById("nominal").value);
+
+if(!ket || !Number.isFinite(nominal) || nominal<=0){
+alert("Isi keterangan dan nominal yang valid.");
+return;
+}
+
+let tanggal = new Date().toISOString();
+transaksi.push({tanggal,jenis,kategori,subKategori,ket,nominal});
+localStorage.setItem("transaksi_v5",JSON.stringify(transaksi));
+render();
+
+document.getElementById("ket").value="";
+document.getElementById("nominal").value="";
+}
+
+// Menerima transaksi dari iPhone Shortcuts melalui parameter URL.
+function terimaDariShortcut(){
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  if(params.get("add") !== "1") return;
+  const jenis = params.get("jenis") || "";
+  const kategori = params.get("kategori") || "";
+  const subKategori = params.get("subKategori") || "";
+  const ket = (params.get("ket") || "").trim();
+  const nominal = Number(params.get("nominal"));
+  const jenisValid = ["Pemasukan", "Pengeluaran"].includes(jenis);
+  const kategoriValid = ["KEBUTUHAN", "TABUNGAN", "INVEST", "SELF REWARD"].includes(kategori);
+  const subValid = ["ROKOK", "BENSIN", "PERUT", "LAINNYA"].includes(subKategori);
+  if(!jenisValid || !ket || !Number.isFinite(nominal) || nominal <= 0 ||
+     (jenis === "Pengeluaran" && (!kategoriValid || (kategori === "KEBUTUHAN" && !subValid)))){
+    alert("Transaksi dari Shortcut tidak valid. Silakan coba lagi.");
+    history.replaceState({}, "", window.location.pathname + window.location.search);
+    return;
+  }
+  transaksi.push({
+    tanggal: new Date().toISOString(), jenis,
+    kategori: jenis === "Pengeluaran" ? kategori : "",
+    subKategori: (jenis === "Pengeluaran" && kategori === "KEBUTUHAN") ? subKategori : "",
+    ket, nominal
+  });
+  localStorage.setItem("transaksi_v5", JSON.stringify(transaksi));
+  render();
+  alert("Transaksi berhasil ditambahkan ke Finance Tracker.");
+  history.replaceState({}, "", window.location.pathname + window.location.search);
+}
+
+ubahJenisTransaksi();
+ubahKategoriPengeluaran();
+render();
+terimaDariShortcut();
+</script>
+</body>
+</html>
